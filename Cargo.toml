@@ -1,6 +1,6 @@
 [package]
 name = "vision-embedded-tf"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.85"
 description = "Traitement d'images minimal pour microcontrôleurs avec FPU. #![no_std], sans allocation, sans unsafe."
@@ -13,6 +13,7 @@ keywords = ["no_std", "embedded", "image-processing", "vision", "fpu"]
 categories = ["no-std", "embedded", "multimedia::images", "computer-vision"]
 
 [dependencies]
+libm = "0.2"
 
 [features]
 default = []
