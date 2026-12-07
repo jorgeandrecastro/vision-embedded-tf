@@ -1,43 +1,43 @@
 # vision-embedded-tf
 
-Traitement d'images minimal pour microcontrôleurs, idéalement avec FPU.
-`#![no_std]`, sans allocation, sans `unsafe`.
+Minimal image processing for microcontrollers, ideally with an FPU.
+`#![no_std]`, no allocation, no `unsafe`.
 
 [![crates.io](https://img.shields.io/crates/v/vision-embedded-tf.svg)](https://crates.io/crates/vision-embedded-tf)
 [![docs.rs](https://docs.rs/vision-embedded-tf/badge.svg)](https://docs.rs/vision-embedded-tf)
 
-## Sommaire
+## Table of contents
 
-- [But](#but)
-- [Arborescence](#arborescence)
-- [Fonctionnalités](#fonctionnalités)
-- [Utilisation](#utilisation)
-- [Cibles et FPU](#cibles-et-fpu)
-- [Limites](#limites)
+- [Purpose](#purpose)
+- [Layout](#layout)
+- [Features](#features)
+- [Usage](#usage)
+- [Targets and FPU](#targets-and-fpu)
+- [Limitations](#limitations)
 - [Roadmap](#roadmap)
 - [Tests](#tests)
-- [Licence](#licence)
+- [License](#license)
 
-## But
+## Purpose
 
-Fournir des briques de vision simples, prévisibles et auditables pour la
-robotique et les drones, là où `opencv` ou `image` sont inutilisables
-(pas d'OS, pas de heap, quelques dizaines de Ko de RAM).
+Provide simple, predictable and auditable vision building blocks for robotics
+and drones, where `opencv` or `image` are unusable (no OS, no heap, a few tens
+of KB of RAM).
 
-Principes de conception :
+Design principles:
 
-- **Zéro allocation** : l'appelant fournit tous les buffers (source, destination, scratch).
-- **Zéro copie** : les fonctions travaillent sur des vues empruntées avec stride,
-  ce qui permet de traiter une ROI ou de lire directement un buffer DMA / caméra.
-- **Zéro `unsafe`** : `#![forbid(unsafe_code)]`.
-- **Entier d'abord, `f32` ensuite** : les chemins critiques (gris, seuil,
-  histogramme, flous, Sobel L1, redimensionnement) sont en entier pur ; le `f32`
-  n'est utilisé que là où il apporte quelque chose. Jamais de `f64`, qui est
-  émulé en logiciel sur Cortex-M4F/M7.
-- **Erreurs explicites** : aucune fonction ne panique sur des dimensions ou
-  paramètres invalides, elles retournent `Result<_, Error>`.
+- **Zero allocation**: the caller provides every buffer (source, destination, scratch).
+- **Zero copy**: functions work on borrowed views with stride,
+  which lets you process a ROI or read a DMA / camera buffer directly.
+- **Zero `unsafe`**: `#![forbid(unsafe_code)]`.
+- **Integer first, `f32` second**: the critical paths (gray, threshold,
+  histogram, blurs, Sobel L1, resizing) are pure integer; `f32`
+  is only used where it adds value. Never `f64`, which is
+  emulated in software on Cortex-M4F/M7.
+- **Explicit errors**: no function panics on invalid dimensions or
+  parameters; they return `Result<_, Error>`.
 
-## Arborescence
+## Layout
 
 ```text
 vision-embedded-tf/
@@ -48,22 +48,22 @@ vision-embedded-tf/
 │   └── workflows/
 │       └── ci.yml          # cargo test + build thumbv7em-none-eabihf + clippy
 └── src/
-    ├── lib.rs              # #![no_std], #![forbid(unsafe_code)], doc + exemple, ré-exports
-    ├── error.rs            # enum Error (Copy, sans alloc, impl core::error::Error)
-    ├── image.rs            # ImageView / ImageViewMut : stride, ROI, accès sûr
+    ├── lib.rs              # #![no_std], #![forbid(unsafe_code)], docs + example, re-exports
+    ├── error.rs            # Error enum (Copy, no alloc, implements core::error::Error)
+    ├── image.rs            # ImageView / ImageViewMut: stride, ROI, safe access
     └── ops/
-        ├── mod.rs          # helpers internes (same_size, map_pixels, for_each_3x3)
-        ├── color.rs        # RGB888/RGB565 → gris, gris ↔ f32
-        ├── lut.rs          # tables de correspondance 8 bits, gamma
-        ├── hist.rs         # histogramme, égalisation, seuil d'Otsu
-        ├── thresh.rs       # seuil binaire, inverse, to-zero, en place
-        ├── filter.rs       # convolution 3×3, box blur, gaussien 3/5, Sobel
-        └── resize.rs       # nearest, bilinéaire (virgule fixe), décimation ×2
+        ├── mod.rs          # internal helpers (same_size, map_pixels, for_each_3x3)
+        ├── color.rs        # RGB888/RGB565 → gray, gray ↔ f32
+        ├── lut.rs          # 8-bit lookup tables, gamma
+        ├── hist.rs         # histogram, equalization, Otsu threshold
+        ├── thresh.rs       # binary threshold, inverse, to-zero, in place
+        ├── filter.rs       # 3×3 convolution, box blur, 3/5 Gaussian, Sobel
+        └── resize.rs       # nearest, bilinear (fixed point), ×2 decimation
 ```
 
-## Fonctionnalités
+## Features
 
-| Module | Contenu |
+| Module | Contents |
 |---|---|
 | `image` | `ImageView`, `ImageViewMut`, stride, `sub_view` / `sub_view_mut` (ROI), `get` / `set` / `fill` |
 | `ops::color` | `rgb888_to_gray`, `rgb565_to_gray`, `gray_to_f32`, `f32_to_gray` |
@@ -73,25 +73,25 @@ vision-embedded-tf/
 | `ops::filter` | `convolve3x3`, `convolve3x3_f32`, `box_blur`, `gaussian3`, `gaussian5`, `sobel`, `sobel_magnitude`, `sobel_magnitude_f32`, `sobel_polar` |
 | `ops::resize` | `resize_nearest`, `resize_bilinear`, `decimate2x` |
 
-Conventions :
+Conventions:
 
-- **Bords** : toujours répliqués (le pixel de bord est répété).
-- **Convolution** : corrélation, le noyau n'est pas retourné. Pour un noyau
-  antisymétrique, inverser le noyau pour obtenir une vraie convolution.
-- **Sobel** : gradients en `i16` (plage ±1020), magnitude L1 en `u8`
-  (`(|gx| + |gy|) / 4`), magnitude L2 et angle en `f32`. Angle en radians dans
-  `(-π, π]`, y vers le bas.
-- **Flous** : séparables, normalisés avec arrondi. Ils exigent un `scratch: &mut [u16]`
-  d'au moins `largeur × hauteur` éléments.
+- **Borders**: always replicated (the border pixel is repeated).
+- **Convolution**: correlation, the kernel is not flipped. For an
+  antisymmetric kernel, reverse the kernel to get a true convolution.
+- **Sobel**: gradients as `i16` (range ±1020), L1 magnitude as `u8`
+  (`(|gx| + |gy|) / 4`), L2 magnitude and angle as `f32`. Angle in radians in
+  `(-π, π]`, y pointing down.
+- **Blurs**: separable, normalized with rounding. They require a `scratch: &mut [u16]`
+  of at least `width × height` elements.
 
-## Utilisation
+## Usage
 
 ```toml
 [dependencies]
-vision-embedded-tf = "0.2"
+vision-embedded-tf = "0.3"
 ```
 
-Binarisation avec seuil d'Otsu :
+Binarization with Otsu's threshold:
 
 ```rust
 use vision_embedded_tf::{ImageView, ImageViewMut};
@@ -105,14 +105,14 @@ fn binarize(gray: &[u8], out: &mut [u8], w: usize, h: usize) {
 }
 ```
 
-Traiter une région d'intérêt sans copie :
+Process a region of interest without copying:
 
 ```rust
 let roi = src.sub_view(32, 24, 64, 48)?;
 let t = hist::otsu_threshold(&roi);
 ```
 
-Détection de contours (RGB565 → gris → gaussien → Sobel), buffers distincts :
+Edge detection (RGB565 → gray → Gaussian → Sobel), distinct buffers:
 
 ```rust
 use vision_embedded_tf::{ImageView, ImageViewMut};
@@ -133,101 +133,102 @@ fn edges(frame: &[u16], gray: &mut [u8], blur: &mut [u8], edge: &mut [u8], scrat
 }
 ```
 
-Réduction puis flou (la décimation ×2 limite l'aliasing avant un redimensionnement fort) :
+Downscale then blur (×2 decimation limits aliasing before a heavy resize):
 
 ```rust
 decimate2x(&src, &mut half)?;   // (w/2, h/2)
 resize_bilinear(&half, &mut small)?;
 ```
 
-## Cibles et FPU
+## Targets and FPU
 
-La FPU est une propriété de la **cible de compilation**, pas d'un feature Cargo.
+The FPU is a property of the **compilation target**, not of a Cargo feature.
 
-| Cœur | Cible Rust | FPU |
+| Core | Rust target | FPU |
 |---|---|---|
-| Cortex-M4F / M7 (STM32F4/F7/H7…) | `thumbv7em-none-eabihf` | simple précision |
-| Cortex-M33 (RP2350, STM32L5/U5…) | `thumbv8m.main-none-eabihf` | simple précision |
-| Cortex-M0+ / M3 (RP2040, STM32F1…) | `thumbv6m-none-eabi` / `thumbv7m-none-eabi` | aucune |
+| Cortex-M4F / M7 (STM32F4/F7/H7…) | `thumbv7em-none-eabihf` | single precision |
+| Cortex-M33 (RP2350, STM32L5/U5…) | `thumbv8m.main-none-eabihf` | single precision |
+| Cortex-M0+ / M3 (RP2040, STM32F1…) | `thumbv6m-none-eabi` / `thumbv7m-none-eabi` | none |
 
 ```sh
 rustup target add thumbv7em-none-eabihf
 cargo build --release --target thumbv7em-none-eabihf
 ```
 
-La bibliothèque compile sur les cibles sans FPU, mais les parties en `f32`
-(conversions gris ↔ f32, Otsu, `sobel_magnitude_f32`, `sobel_polar`, `gamma_lut`)
-passent alors par l'émulation logicielle et sont nettement plus lentes.
-Les opérations en entier ne sont pas concernées.
+The library compiles on targets without an FPU, but the `f32` parts
+(gray ↔ f32 conversions, Otsu, `sobel_magnitude_f32`, `sobel_polar`, `gamma_lut`)
+then go through software emulation and are significantly slower.
+Integer operations are not affected.
 
-## Limites
+## Limitations
 
-Ce que la bibliothèque ne fait pas, et ce qu'il faut savoir avant de l'utiliser :
+What the library does not do, and what you should know before using it:
 
-- **Formats de pixel limités** : `u8` (gris), `[u8; 3]` (RGB888), `u16` (RGB565),
-  `i16` (gradients) et `f32`. Pas de YUV/YUYV, Bayer, ni de formats sous-octet.
-- **Pas de pilote caméra ni d'E/S** : la bibliothèque traite des buffers en mémoire.
-  Acquisition (DCMI, PIO, SPI…) et affichage sont à votre charge.
-- **Pas d'accélération matérielle** : pas de SIMD, ni d'instructions DSP du Cortex-M4/M7,
-  ni de DMA2D.
-- **Filtrage limité** : noyaux 3×3 génériques, flous 3×3 / 5×5 / moyenneur de rayon
-  1 à 64, bords toujours répliqués (pas de mode miroir ou constant).
-- **Scratch en `u16`** : les flous exigent un buffer de `largeur × hauteur` `u16`
-  fourni par l'appelant (2 octets par pixel, soit 38 Ko pour du 160×120).
-- **Redimensionnement** : dimensions ≤ 32767, bilinéaire uniquement en 8 bits,
-  pas d'antialiasing en forte réduction (utiliser `decimate2x` avant).
-- **Accès pixel par pixel** : les opérations 3×3 écrivent via `set`, correct mais
-  pas optimal ; non mesuré sur cible.
-- **Un seul canal de sortie par appel** : pas de traitement multi-plans.
-- **Histogramme sur `u32`** : un compteur déborde au-delà de ~4,29 milliards de pixels.
-  Sans objet sur MCU.
-- **Otsu en `f32`** : les variances sont calculées en simple précision ; sur de très
-  grandes images, le seuil peut différer d'une classe de celui d'une implémentation `f64`.
-- **Synchrone uniquement** : pas de multithread ni d'async, les fonctions sont bloquantes.
-- **Performances non mesurées** : aucun benchmark sur cible réelle pour l'instant.
-- **Pas de garantie de temps constant ni de WCET** : ne pas utiliser tel quel dans
-  une boucle de contrôle temps réel dur sans mesure préalable.
-- **Édition 2024, Rust ≥ 1.85** requis.
+- **Limited pixel formats**: `u8` (gray), `[u8; 3]` (RGB888), `u16` (RGB565),
+  `i16` (gradients) and `f32`. No YUV/YUYV, Bayer, or sub-byte formats.
+- **No camera driver or I/O**: the library processes buffers in memory.
+  Acquisition (DCMI, PIO, SPI…) and display are up to you.
+- **No hardware acceleration**: no SIMD, no Cortex-M4/M7 DSP instructions,
+  no DMA2D.
+- **Limited filtering**: generic 3×3 kernels, 3×3 / 5×5 blurs / box blur of radius
+  1 to 64, borders always replicated (no mirror or constant mode).
+- **`u16` scratch**: blurs require a `width × height` `u16` buffer
+  provided by the caller (2 bytes per pixel, i.e. 38 KB for 160×120).
+- **Resizing**: dimensions ≤ 32767, bilinear only in 8 bits,
+  no antialiasing on strong downscaling (use `decimate2x` first).
+- **Pixel-by-pixel access**: the 3×3 operations write via `set`, correct but
+  not optimal; not measured on target.
+- **A single output channel per call**: no multi-plane processing.
+- **Histogram on `u32`**: a counter overflows beyond ~4.29 billion pixels.
+  Irrelevant on an MCU.
+- **Otsu in `f32`**: variances are computed in single precision; on very
+  large images, the threshold may differ by one class from an `f64`
+  implementation.
+- **Synchronous only**: no multithreading or async, the functions are blocking.
+- **Unmeasured performance**: no benchmark on real target yet.
+- **No constant-time or WCET guarantee**: do not use as-is in
+  a hard real-time control loop without prior measurement.
+- **Edition 2024, Rust ≥ 1.85** required.
 
 ## Roadmap
 
-### v0.1 : fondations
-- [x] Vues avec stride et ROI
-- [x] Conversions RGB888 / RGB565 → gris, gris ↔ f32
-- [x] Seuils, histogramme, égalisation, Otsu, LUT
+### v0.1: foundations
+- [x] Views with stride and ROI
+- [x] RGB888 / RGB565 → gray conversions, gray ↔ f32
+- [x] Thresholds, histogram, equalization, Otsu, LUT
 
-### v0.2 : filtrage spatial (actuelle)
-- [x] Convolution 3×3 générique (noyau `[i16; 9]` ou `[f32; 9]`)
-- [x] Box blur et gaussien séparable (buffer scratch fourni par l'appelant)
-- [x] Sobel : gradient, magnitude et orientation (`libm` pour `sqrt` / `atan2`)
-- [x] Redimensionnement : nearest, bilinéaire, décimation ×2
-- [x] LUT gamma (`libm`)
+### v0.2: spatial filtering (current)
+- [x] Generic 3×3 convolution (kernel `[i16; 9]` or `[f32; 9]`)
+- [x] Box blur and separable Gaussian (scratch buffer provided by the caller)
+- [x] Sobel: gradient, magnitude and orientation (`libm` for `sqrt` / `atan2`)
+- [x] Resizing: nearest, bilinear, ×2 decimation
+- [x] Gamma LUT (`libm`)
 
-### v0.3 : analyse
-- [ ] Image intégrale (SAT) et somme de zone en O(1)
-- [ ] Morphologie 3×3 : érosion, dilatation, ouverture, fermeture
-- [ ] Seuil adaptatif (moyenne locale via image intégrale)
-- [ ] Moments d'image, centroïde, boîte englobante
-- [ ] Composantes connexes (pile de taille fixe fournie par l'appelant)
+### v0.3: analysis
+- [ ] Integral image (SAT) and O(1) area sum
+- [ ] 3×3 morphology: erosion, dilation, opening, closing
+- [ ] Adaptive threshold (local mean via integral image)
+- [ ] Image moments, centroid, bounding box
+- [ ] Connected components (fixed-size stack provided by the caller)
 
-### v0.4 : géométrie
-- [ ] Warp affine et perspective
-- [ ] Intégration optionnelle avec `tiny-rodriguez-nostd` (feature `rodriguez`) :
-      projection caméra, correction de pose via SE(3)
+### v0.4: geometry
+- [ ] Affine and perspective warp
+- [ ] Optional integration with `tiny-rodriguez-nostd` (feature `rodriguez`):
+      camera projection, pose correction via SE(3)
 
-### v0.5 : détection et suivi (orienté drone)
-- [ ] Détecteur de coins FAST
+### v0.5: detection and tracking (drone-oriented)
+- [ ] FAST corner detector
 - [ ] Harris / Shi-Tomasi
-- [ ] Flux optique Lucas-Kanade pyramidal (estimation de vitesse sol)
-- [ ] Détection de marqueurs simples (cercles, carrés) pour l'atterrissage
+- [ ] Pyramidal Lucas-Kanade optical flow (ground speed estimation)
+- [ ] Simple marker detection (circles, squares) for landing
 
-### Plus tard
-- [ ] Formats YUYV et Bayer
-- [ ] Modes de bord alternatifs (miroir, constant)
-- [ ] Chemins optimisés DSP pour Cortex-M4/M7 (feature optionnelle, derrière du code sûr)
-- [ ] Benchmarks sur cible (compteur de cycles DWT) publiés dans le dépôt
-- [ ] Feature `alloc` pour les API de confort (`Vec`)
-- [ ] Exemples complets (RP2350, STM32H7)
+### Later
+- [ ] YUYV and Bayer formats
+- [ ] Alternative border modes (mirror, constant)
+- [ ] DSP-optimized paths for Cortex-M4/M7 (optional feature, behind safe code)
+- [ ] On-target benchmarks (DWT cycle counter) published in the repository
+- [ ] `alloc` feature for convenience APIs (`Vec`)
+- [ ] Complete examples (RP2350, STM32H7)
 
 ## Tests
 
@@ -237,10 +238,17 @@ cargo build --release --target thumbv7em-none-eabihf
 cargo clippy --all-targets -- -D warnings
 ```
 
-## Licence
 
-GPL-2.0-or-later. Voir [LICENSE](LICENSE).
+## 🛡️ License
 
-## Auteur
+Licensed under either of:
 
-Jorge Andre Castro
+    MIT license (http://opensource.org/licenses/MIT)
+
+    Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0)
+
+at your option.
+
+## 🦅 About
+
+Developed by Jorge Andre Castro.

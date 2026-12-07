@@ -1,8 +1,8 @@
-//! Redimensionnement : plus proche voisin, bilinéaire (virgule fixe), décimation ×2.
+//! Resizing: nearest neighbor, bilinear (fixed point), ×2 decimation.
 
 use crate::{Error, ImageView, ImageViewMut};
 
-/// Dimension maximale supportée (évite les débordements en arithmétique 32 bits).
+/// Maximum supported dimension (avoids overflow in 32-bit arithmetic).
 const MAX_DIM: usize = 32767;
 
 fn check_dims<S: Copy, D: Copy>(
@@ -19,9 +19,9 @@ fn check_dims<S: Copy, D: Copy>(
     Ok(())
 }
 
-/// Redimensionnement au plus proche voisin, pour n'importe quel type de pixel.
+/// Nearest-neighbor resizing, for any pixel type.
 ///
-/// Les centres de pixels sont alignés : à taille égale, c'est une copie.
+/// Pixel centers are aligned: at equal size, it is a copy.
 pub fn resize_nearest<P: Copy>(
     src: &ImageView<'_, P>,
     dst: &mut ImageViewMut<'_, P>,
@@ -40,18 +40,18 @@ pub fn resize_nearest<P: Copy>(
     Ok(())
 }
 
-/// Calcule, pour l'indice destination `i`, les deux indices source voisins
-/// et la fraction d'interpolation sur 8 bits (0..=255).
+/// Computes, for destination index `i`, the two neighboring source indices
+/// and the 8-bit interpolation fraction (0..=255).
 #[inline]
 fn axis(i: usize, scale: u32, n: usize) -> (usize, usize, u32) {
-    // Coordonnée source en 16.16, centrée sur le pixel (moins 0,5).
+    // Source coordinate in 16.16, centered on the pixel (minus 0.5).
     let pos = (i as u32 * scale + scale / 2).saturating_sub(0x8000);
     let i0 = ((pos >> 16) as usize).min(n - 1);
     let i1 = (i0 + 1).min(n - 1);
     (i0, i1, (pos >> 8) & 0xFF)
 }
 
-/// Redimensionnement bilinéaire d'une image 8 bits, en entier pur (virgule fixe).
+/// Bilinear resizing of an 8-bit image, pure integer (fixed point).
 pub fn resize_bilinear(
     src: &ImageView<'_, u8>,
     dst: &mut ImageViewMut<'_, u8>,
@@ -77,9 +77,9 @@ pub fn resize_bilinear(
     Ok(())
 }
 
-/// Décimation ×2 par moyenne 2×2.
+/// ×2 decimation by 2×2 averaging.
 ///
-/// `dst` doit mesurer exactement `(largeur / 2, hauteur / 2)`.
+/// `dst` must measure exactly `(width / 2, height / 2)`.
 pub fn decimate2x(
     src: &ImageView<'_, u8>,
     dst: &mut ImageViewMut<'_, u8>,

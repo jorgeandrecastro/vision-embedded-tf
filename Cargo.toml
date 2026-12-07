@@ -1,10 +1,10 @@
 [package]
 name = "vision-embedded-tf"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2024"
 rust-version = "1.85"
-description = "Traitement d'images minimal pour microcontrôleurs avec FPU. #![no_std], sans allocation, sans unsafe."
-license = "GPL-2.0-or-later"
+description = "Minimal image processing for microcontrollers with an FPU. #![no_std], no allocation, no unsafe."
+license = "MIT OR Apache-2.0"
 authors = ["Jorge Andre Castro <georgeandrec@gmail.com>"]
 repository = "https://github.com/jorgeandrecastro/vision-embedded-tf"
 documentation = "https://docs.rs/vision-embedded-tf"

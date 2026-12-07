@@ -1,4 +1,4 @@
-//! Conversions de format de pixel.
+//! Pixel format conversions.
 
 use super::map_pixels;
 use crate::{Error, ImageView, ImageViewMut};
@@ -9,7 +9,7 @@ fn luma(r: u8, g: u8, b: u8) -> u8 {
     ((77 * r as u32 + 150 * g as u32 + 29 * b as u32 + 128) >> 8) as u8
 }
 
-/// RGB888 → niveaux de gris 8 bits (entier pur, sans flottant).
+/// RGB888 → 8-bit grayscale (pure integer, no floating point).
 pub fn rgb888_to_gray(
     src: &ImageView<'_, [u8; 3]>,
     dst: &mut ImageViewMut<'_, u8>,
@@ -17,10 +17,10 @@ pub fn rgb888_to_gray(
     map_pixels(src, dst, |p| luma(p[0], p[1], p[2]))
 }
 
-/// RGB565 → niveaux de gris 8 bits (entier pur).
+/// RGB565 → 8-bit grayscale (pure integer).
 ///
-/// Les canaux sont étendus à 8 bits par réplication des bits de poids fort,
-/// de sorte que `0xFFFF` donne bien 255.
+/// Channels are expanded to 8 bits by replicating the most significant bits,
+/// so that `0xFFFF` yields 255.
 pub fn rgb565_to_gray(
     src: &ImageView<'_, u16>,
     dst: &mut ImageViewMut<'_, u8>,
@@ -36,7 +36,7 @@ pub fn rgb565_to_gray(
     })
 }
 
-/// Gris 8 bits → `f32` normalisé dans `[0, 1]`.
+/// 8-bit gray → `f32` normalized to `[0, 1]`.
 pub fn gray_to_f32(
     src: &ImageView<'_, u8>,
     dst: &mut ImageViewMut<'_, f32>,
@@ -45,13 +45,13 @@ pub fn gray_to_f32(
     map_pixels(src, dst, |p| p as f32 * INV)
 }
 
-/// `f32` (valeurs attendues dans `[0, 1]`, saturées sinon) → gris 8 bits.
-/// Les NaN donnent 0.
+/// `f32` (values expected in `[0, 1]`, saturated otherwise) → 8-bit gray.
+/// NaN yields 0.
 pub fn f32_to_gray(
     src: &ImageView<'_, f32>,
     dst: &mut ImageViewMut<'_, u8>,
 ) -> Result<(), Error> {
-    // `as u8` sature et envoie NaN à 0 (sémantique Rust).
+    // `as u8` saturates and maps NaN to 0 (Rust semantics).
     map_pixels(src, dst, |v| (v * 255.0 + 0.5) as u8)
 }
 

@@ -1,4 +1,4 @@
-//! Opérations de traitement d'image.
+//! Image processing operations.
 
 pub mod color;
 pub mod filter;
@@ -19,7 +19,7 @@ pub(crate) fn same_size<A: Copy, B: Copy>(
     Ok(())
 }
 
-/// Applique `f` à chaque pixel de `src` et écrit le résultat dans `dst`.
+/// Applies `f` to each pixel of `src` and writes the result to `dst`.
 pub(crate) fn map_pixels<S: Copy, D: Copy, F: Fn(S) -> D>(
     src: &ImageView<'_, S>,
     dst: &mut ImageViewMut<'_, D>,
@@ -36,10 +36,10 @@ pub(crate) fn map_pixels<S: Copy, D: Copy, F: Fn(S) -> D>(
     Ok(())
 }
 
-/// Parcourt chaque pixel avec son voisinage 3×3 (bords répliqués).
+/// Visits each pixel with its 3×3 neighborhood (replicated borders).
 ///
-/// Le voisinage est ordonné ligne par ligne :
-/// `[haut-gauche, haut, haut-droite, gauche, centre, droite, bas-gauche, bas, bas-droite]`.
+/// The neighborhood is ordered row by row:
+/// `[top-left, top, top-right, left, center, right, bottom-left, bottom, bottom-right]`.
 #[allow(clippy::needless_range_loop)]
 pub(crate) fn for_each_3x3<S: Copy, F: FnMut(usize, usize, [S; 9])>(
     src: &ImageView<'_, S>,

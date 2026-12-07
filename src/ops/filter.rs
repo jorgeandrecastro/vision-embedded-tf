@@ -1,6 +1,6 @@
-//! Filtrage spatial : convolution 3×3, flous séparables, Sobel.
+//! Spatial filtering: 3×3 convolution, separable blurs, Sobel.
 //!
-//! Tous les bords sont traités par réplication du pixel de bord.
+//! All borders are handled by replicating the border pixel.
 
 use super::{for_each_3x3, same_size};
 use crate::{Error, ImageView, ImageViewMut};
@@ -9,13 +9,13 @@ use crate::{Error, ImageView, ImageViewMut};
 // Convolution 3×3
 // ---------------------------------------------------------------------------
 
-/// Convolution 3×3 entière sur une image 8 bits.
+/// Integer 3×3 convolution on an 8-bit image.
 ///
-/// Le noyau est appliqué en corrélation (non retourné), ligne par ligne :
-/// `[k0 k1 k2 / k3 k4 k5 / k6 k7 k8]`. Le résultat est
-/// `(somme + 2^(shift-1)) >> shift`, saturé dans `[0, 255]`.
+/// The kernel is applied as correlation (not flipped), row by row:
+/// `[k0 k1 k2 / k3 k4 k5 / k6 k7 k8]`. The result is
+/// `(sum + 2^(shift-1)) >> shift`, saturated to `[0, 255]`.
 ///
-/// `shift` doit être ≤ 16.
+/// `shift` must be ≤ 16.
 pub fn convolve3x3(
     src: &ImageView<'_, u8>,
     dst: &mut ImageViewMut<'_, u8>,
@@ -37,7 +37,7 @@ pub fn convolve3x3(
     })
 }
 
-/// Convolution 3×3 en `f32` (aucune saturation, aucune normalisation).
+/// `f32` 3×3 convolution (no saturation, no normalization).
 pub fn convolve3x3_f32(
     src: &ImageView<'_, f32>,
     dst: &mut ImageViewMut<'_, f32>,
@@ -54,13 +54,13 @@ pub fn convolve3x3_f32(
 }
 
 // ---------------------------------------------------------------------------
-// Flous séparables
+// Separable blurs
 // ---------------------------------------------------------------------------
 
-/// Passe séparable (horizontale puis verticale) avec un noyau entier impair.
+/// Separable pass (horizontal then vertical) with an odd integer kernel.
 ///
-/// `scratch` doit contenir au moins `largeur × hauteur` éléments.
-/// Le noyau est normalisé par `somme²`, avec arrondi au plus proche.
+/// `scratch` must contain at least `width × height` elements.
+/// The kernel is normalized by `sum²`, with rounding to nearest.
 fn separable(
     src: &ImageView<'_, u8>,
     dst: &mut ImageViewMut<'_, u8>,
@@ -79,12 +79,12 @@ fn separable(
     }
     let r = n / 2;
     let ksum: u32 = kernel.iter().map(|&k| k as u32).sum();
-    // La passe horizontale doit tenir dans un u16 : 255 × somme ≤ 65535.
+    // The horizontal pass must fit in a u16: 255 × sum ≤ 65535.
     if ksum == 0 || ksum * 255 > u16::MAX as u32 {
         return Err(Error::InvalidParameter);
     }
 
-    // Passe horizontale : src (u8) → scratch (u16, non normalisé).
+    // Horizontal pass: src (u8) → scratch (u16, not normalized).
     for y in 0..h {
         let s = src.row(y).ok_or(Error::InvalidDimensions)?;
         let t = &mut scratch[y * w..(y + 1) * w];
@@ -98,7 +98,7 @@ fn separable(
         }
     }
 
-    // Passe verticale : scratch → dst, normalisation par somme².
+    // Vertical pass: scratch → dst, normalization by sum².
     let norm = ksum * ksum;
     let half = norm / 2;
     for y in 0..h {
@@ -117,9 +117,9 @@ fn separable(
 
 const ONES: [u16; 129] = [1; 129];
 
-/// Flou moyenneur de rayon `radius` (fenêtre `(2·radius+1)²`).
+/// Box blur of radius `radius` (window `(2·radius+1)²`).
 ///
-/// `radius` doit être dans `1..=64`. `scratch` : au moins `largeur × hauteur` `u16`.
+/// `radius` must be in `1..=64`. `scratch`: at least `width × height` `u16`.
 pub fn box_blur(
     src: &ImageView<'_, u8>,
     dst: &mut ImageViewMut<'_, u8>,
@@ -132,7 +132,7 @@ pub fn box_blur(
     separable(src, dst, scratch, &ONES[..2 * radius + 1])
 }
 
-/// Flou gaussien 3×3 (noyau binomial `[1 2 1]`).
+/// 3×3 Gaussian blur (binomial kernel `[1 2 1]`).
 pub fn gaussian3(
     src: &ImageView<'_, u8>,
     dst: &mut ImageViewMut<'_, u8>,
@@ -141,7 +141,7 @@ pub fn gaussian3(
     separable(src, dst, scratch, &[1, 2, 1])
 }
 
-/// Flou gaussien 5×5 (noyau binomial `[1 4 6 4 1]`).
+/// 5×5 Gaussian blur (binomial kernel `[1 4 6 4 1]`).
 pub fn gaussian5(
     src: &ImageView<'_, u8>,
     dst: &mut ImageViewMut<'_, u8>,
@@ -154,7 +154,7 @@ pub fn gaussian5(
 // Sobel
 // ---------------------------------------------------------------------------
 
-/// Gradients de Sobel `(gx, gy)` pour un voisinage 3×3.
+/// Sobel gradients `(gx, gy)` for a 3×3 neighborhood.
 #[inline]
 fn sobel_at(n: [u8; 9]) -> (i32, i32) {
     let p = |i: usize| n[i] as i32;
@@ -163,7 +163,7 @@ fn sobel_at(n: [u8; 9]) -> (i32, i32) {
     (gx, gy)
 }
 
-/// Gradients de Sobel horizontal et vertical, en `i16` (plage ±1020).
+/// Horizontal and vertical Sobel gradients, as `i16` (range ±1020).
 pub fn sobel(
     src: &ImageView<'_, u8>,
     dst_gx: &mut ImageViewMut<'_, i16>,
@@ -178,9 +178,9 @@ pub fn sobel(
     })
 }
 
-/// Magnitude de Sobel approchée en `u8` : `(|gx| + |gy|) / 4`, saturée à 255.
+/// Approximate Sobel magnitude as `u8`: `(|gx| + |gy|) / 4`, saturated to 255.
 ///
-/// Entier pur, adaptée aux cibles sans FPU.
+/// Pure integer, suited to targets without an FPU.
 pub fn sobel_magnitude(
     src: &ImageView<'_, u8>,
     dst: &mut ImageViewMut<'_, u8>,
@@ -193,7 +193,7 @@ pub fn sobel_magnitude(
     })
 }
 
-/// Magnitude de Sobel exacte `sqrt(gx² + gy²)` en `f32` (non normalisée, max ≈ 1442).
+/// Exact Sobel magnitude `sqrt(gx² + gy²)` as `f32` (not normalized, max ≈ 1442).
 pub fn sobel_magnitude_f32(
     src: &ImageView<'_, u8>,
     dst: &mut ImageViewMut<'_, f32>,
@@ -205,10 +205,10 @@ pub fn sobel_magnitude_f32(
     })
 }
 
-/// Magnitude (non normalisée) et orientation du gradient.
+/// Gradient magnitude (not normalized) and orientation.
 ///
-/// L'angle est en radians, dans `(-π, π]`, mesuré depuis l'axe x vers l'axe y
-/// (y vers le bas). Il vaut 0 quand le gradient est nul.
+/// The angle is in radians, in `(-π, π]`, measured from the x axis toward the y axis
+/// (y pointing down). It is 0 when the gradient is zero.
 pub fn sobel_polar(
     src: &ImageView<'_, u8>,
     dst_mag: &mut ImageViewMut<'_, f32>,

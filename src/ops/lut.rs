@@ -1,9 +1,9 @@
-//! Tables de correspondance (LUT) 8 bits.
+//! 8-bit lookup tables (LUT).
 
 use super::map_pixels;
 use crate::{Error, ImageView, ImageViewMut};
 
-/// Applique une LUT : `dst[i] = lut[src[i]]`.
+/// Applies a LUT: `dst[i] = lut[src[i]]`.
 pub fn apply_lut(
     src: &ImageView<'_, u8>,
     dst: &mut ImageViewMut<'_, u8>,
@@ -12,7 +12,7 @@ pub fn apply_lut(
     map_pixels(src, dst, |p| lut[p as usize])
 }
 
-/// Applique une LUT en place.
+/// Applies a LUT in place.
 pub fn apply_lut_in_place(img: &mut ImageViewMut<'_, u8>, lut: &[u8; 256]) {
     for y in 0..img.height() {
         if let Some(row) = img.row_mut(y) {
@@ -23,10 +23,10 @@ pub fn apply_lut_in_place(img: &mut ImageViewMut<'_, u8>, lut: &[u8; 256]) {
     }
 }
 
-/// LUT de correction gamma : `out = 255 · (in / 255)^gamma`.
+/// Gamma correction LUT: `out = 255 · (in / 255)^gamma`.
 ///
-/// `gamma < 1` éclaircit, `gamma > 1` assombrit. `gamma` doit être fini et > 0.
-/// À calculer une fois au démarrage (256 appels à `powf`), pas à chaque image.
+/// `gamma < 1` brightens, `gamma > 1` darkens. `gamma` must be finite and > 0.
+/// Compute it once at startup (256 `powf` calls), not for every image.
 pub fn gamma_lut(gamma: f32) -> Result<[u8; 256], Error> {
     if !gamma.is_finite() || gamma <= 0.0 {
         return Err(Error::InvalidParameter);

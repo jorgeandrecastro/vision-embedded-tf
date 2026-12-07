@@ -1,17 +1,17 @@
-//! Type d'erreur de la bibliothèque.
+//! Library error type.
 
-/// Erreurs possibles (aucune allocation).
+/// Possible errors (no allocation).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Error {
-    /// Largeur/hauteur nulle, ou stride inférieur à la largeur.
+    /// Zero width/height, or stride smaller than the width.
     InvalidDimensions,
-    /// Le buffer est trop petit pour les dimensions annoncées.
+    /// The buffer is too small for the announced dimensions.
     BufferTooSmall,
-    /// Les images source et destination n'ont pas la même taille.
+    /// Source and destination images do not have the same size.
     DimensionMismatch,
-    /// La région d'intérêt dépasse les limites de l'image.
+    /// The region of interest exceeds the image bounds.
     OutOfBounds,
-    /// Un paramètre est invalide (rayon nul, gamma négatif, décalage trop grand…).
+    /// A parameter is invalid (zero radius, negative gamma, shift too large…).
     InvalidParameter,
 }
 

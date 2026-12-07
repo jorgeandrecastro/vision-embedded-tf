@@ -1,4 +1,4 @@
-//! Vues sur des images stockées dans des slices (avec stride).
+//! Views over images stored in slices (with stride).
 
 use crate::Error;
 
@@ -35,10 +35,10 @@ fn check_roi(
     Ok(())
 }
 
-/// Vue en lecture seule sur une image (zéro copie, stride supporté).
+/// Read-only view over an image (zero copy, stride supported).
 ///
-/// Les pixels sont stockés ligne par ligne ; `stride` est le nombre
-/// d'éléments entre le début de deux lignes consécutives.
+/// Pixels are stored row by row; `stride` is the number of
+/// elements between the start of two consecutive rows.
 #[derive(Clone, Copy)]
 pub struct ImageView<'a, P> {
     data: &'a [P],
@@ -48,12 +48,12 @@ pub struct ImageView<'a, P> {
 }
 
 impl<'a, P: Copy> ImageView<'a, P> {
-    /// Crée une vue compacte (`stride == width`).
+    /// Creates a compact view (`stride == width`).
     pub fn new(data: &'a [P], width: usize, height: usize) -> Result<Self, Error> {
         Self::with_stride(data, width, height, width)
     }
 
-    /// Crée une vue avec un stride explicite.
+    /// Creates a view with an explicit stride.
     pub fn with_stride(
         data: &'a [P],
         width: usize,
@@ -64,22 +64,22 @@ impl<'a, P: Copy> ImageView<'a, P> {
         Ok(Self { data, width, height, stride })
     }
 
-    /// Largeur en pixels.
+    /// Width in pixels.
     pub fn width(&self) -> usize {
         self.width
     }
 
-    /// Hauteur en pixels.
+    /// Height in pixels.
     pub fn height(&self) -> usize {
         self.height
     }
 
-    /// Stride (éléments entre deux débuts de ligne).
+    /// Stride (elements between two row starts).
     pub fn stride(&self) -> usize {
         self.stride
     }
 
-    /// Ligne `y` (exactement `width` pixels), ou `None` si hors limites.
+    /// Row `y` (exactly `width` pixels), or `None` if out of bounds.
     pub fn row(&self, y: usize) -> Option<&'a [P]> {
         if y >= self.height {
             return None;
@@ -89,12 +89,12 @@ impl<'a, P: Copy> ImageView<'a, P> {
         data.get(start..start + self.width)
     }
 
-    /// Pixel `(x, y)`, ou `None` si hors limites.
+    /// Pixel `(x, y)`, or `None` if out of bounds.
     pub fn get(&self, x: usize, y: usize) -> Option<P> {
         self.row(y)?.get(x).copied()
     }
 
-    /// Sous-vue (ROI) sans copie.
+    /// Sub-view (ROI) without copying.
     pub fn sub_view(
         &self,
         x: usize,
@@ -110,7 +110,7 @@ impl<'a, P: Copy> ImageView<'a, P> {
     }
 }
 
-/// Vue mutable sur une image (zéro copie, stride supporté).
+/// Mutable view over an image (zero copy, stride supported).
 pub struct ImageViewMut<'a, P> {
     data: &'a mut [P],
     width: usize,
@@ -119,12 +119,12 @@ pub struct ImageViewMut<'a, P> {
 }
 
 impl<'a, P: Copy> ImageViewMut<'a, P> {
-    /// Crée une vue compacte (`stride == width`).
+    /// Creates a compact view (`stride == width`).
     pub fn new(data: &'a mut [P], width: usize, height: usize) -> Result<Self, Error> {
         Self::with_stride(data, width, height, width)
     }
 
-    /// Crée une vue avec un stride explicite.
+    /// Creates a view with an explicit stride.
     pub fn with_stride(
         data: &'a mut [P],
         width: usize,
@@ -135,22 +135,22 @@ impl<'a, P: Copy> ImageViewMut<'a, P> {
         Ok(Self { data, width, height, stride })
     }
 
-    /// Largeur en pixels.
+    /// Width in pixels.
     pub fn width(&self) -> usize {
         self.width
     }
 
-    /// Hauteur en pixels.
+    /// Height in pixels.
     pub fn height(&self) -> usize {
         self.height
     }
 
-    /// Stride (éléments entre deux débuts de ligne).
+    /// Stride (elements between two row starts).
     pub fn stride(&self) -> usize {
         self.stride
     }
 
-    /// Vue en lecture seule sur les mêmes données.
+    /// Read-only view over the same data.
     pub fn as_view(&self) -> ImageView<'_, P> {
         ImageView {
             data: &self.data[..],
@@ -160,7 +160,7 @@ impl<'a, P: Copy> ImageViewMut<'a, P> {
         }
     }
 
-    /// Ligne `y` en lecture, ou `None` si hors limites.
+    /// Row `y` for reading, or `None` if out of bounds.
     pub fn row(&self, y: usize) -> Option<&[P]> {
         if y >= self.height {
             return None;
@@ -169,7 +169,7 @@ impl<'a, P: Copy> ImageViewMut<'a, P> {
         self.data.get(start..start + self.width)
     }
 
-    /// Ligne `y` en écriture, ou `None` si hors limites.
+    /// Row `y` for writing, or `None` if out of bounds.
     pub fn row_mut(&mut self, y: usize) -> Option<&mut [P]> {
         if y >= self.height {
             return None;
@@ -178,12 +178,12 @@ impl<'a, P: Copy> ImageViewMut<'a, P> {
         self.data.get_mut(start..start + self.width)
     }
 
-    /// Lit le pixel `(x, y)`.
+    /// Reads pixel `(x, y)`.
     pub fn get(&self, x: usize, y: usize) -> Option<P> {
         self.row(y)?.get(x).copied()
     }
 
-    /// Écrit le pixel `(x, y)`. Retourne `false` si hors limites.
+    /// Writes pixel `(x, y)`. Returns `false` if out of bounds.
     pub fn set(&mut self, x: usize, y: usize, value: P) -> bool {
         match self.row_mut(y).and_then(|r| r.get_mut(x)) {
             Some(p) => {
@@ -194,7 +194,7 @@ impl<'a, P: Copy> ImageViewMut<'a, P> {
         }
     }
 
-    /// Remplit toute l'image avec `value`.
+    /// Fills the whole image with `value`.
     pub fn fill(&mut self, value: P) {
         for y in 0..self.height {
             if let Some(row) = self.row_mut(y) {
@@ -203,7 +203,7 @@ impl<'a, P: Copy> ImageViewMut<'a, P> {
         }
     }
 
-    /// Sous-vue mutable (ROI) sans copie.
+    /// Mutable sub-view (ROI) without copying.
     pub fn sub_view_mut(
         &mut self,
         x: usize,
@@ -233,7 +233,7 @@ mod tests {
 
     #[test]
     fn stride_last_row_needs_no_padding() {
-        // 3x2, stride 4 : taille minimale = 1*4 + 3 = 7
+        // 3x2, stride 4: minimum size = 1*4 + 3 = 7
         let buf = [0u8; 7];
         assert!(ImageView::with_stride(&buf, 3, 2, 4).is_ok());
     }

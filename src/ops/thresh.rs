@@ -1,9 +1,9 @@
-//! Seuillage.
+//! Thresholding.
 
 use super::map_pixels;
 use crate::{Error, ImageView, ImageViewMut};
 
-/// Seuil binaire : `255` si `pixel > t`, sinon `0`.
+/// Binary threshold: `255` if `pixel > t`, otherwise `0`.
 pub fn threshold(
     src: &ImageView<'_, u8>,
     dst: &mut ImageViewMut<'_, u8>,
@@ -12,7 +12,7 @@ pub fn threshold(
     map_pixels(src, dst, |p| if p > t { 255 } else { 0 })
 }
 
-/// Seuil binaire inversé : `0` si `pixel > t`, sinon `255`.
+/// Inverted binary threshold: `0` if `pixel > t`, otherwise `255`.
 pub fn threshold_inv(
     src: &ImageView<'_, u8>,
     dst: &mut ImageViewMut<'_, u8>,
@@ -21,7 +21,7 @@ pub fn threshold_inv(
     map_pixels(src, dst, |p| if p > t { 0 } else { 255 })
 }
 
-/// Seuil « to zero » : conserve `pixel` s'il est `> t`, sinon `0`.
+/// "To zero" threshold: keeps `pixel` if it is `> t`, otherwise `0`.
 pub fn threshold_to_zero(
     src: &ImageView<'_, u8>,
     dst: &mut ImageViewMut<'_, u8>,
@@ -30,7 +30,7 @@ pub fn threshold_to_zero(
     map_pixels(src, dst, |p| if p > t { p } else { 0 })
 }
 
-/// Seuil binaire en place.
+/// In-place binary threshold.
 pub fn threshold_in_place(img: &mut ImageViewMut<'_, u8>, t: u8) {
     for y in 0..img.height() {
         if let Some(row) = img.row_mut(y) {

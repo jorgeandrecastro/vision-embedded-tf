@@ -1,13 +1,13 @@
-//! Histogramme, égalisation et seuil d'Otsu.
+//! Histogram, equalization and Otsu threshold.
 use super::lut;
 use crate::{Error, ImageView, ImageViewMut};
 
-/// Histogramme 8 bits (256 classes).
+/// 8-bit histogram (256 bins).
 pub type Histogram = [u32; 256];
 
-/// Calcule l'histogramme d'une image en niveaux de gris.
+/// Computes the histogram of a grayscale image.
 ///
-/// Un compteur `u32` suffit jusqu'à ~4 milliards de pixels.
+/// A `u32` counter is enough up to ~4 billion pixels.
 pub fn histogram(src: &ImageView<'_, u8>) -> Histogram {
     let mut hist = [0u32; 256];
     for y in 0..src.height() {
@@ -20,9 +20,9 @@ pub fn histogram(src: &ImageView<'_, u8>) -> Histogram {
     hist
 }
 
-/// Construit la LUT d'égalisation d'histogramme à partir d'un histogramme.
+/// Builds the histogram equalization LUT from a histogram.
 ///
-/// Si l'image est uniforme (un seul niveau), retourne la LUT identité.
+/// If the image is uniform (single level), returns the identity LUT.
 pub fn equalize_lut(hist: &Histogram) -> [u8; 256] {
     let total: u64 = hist.iter().map(|&c| c as u64).sum();
     let cdf_min = hist.iter().find(|&&c| c > 0).map(|&c| c as u64).unwrap_or(0);
@@ -42,7 +42,7 @@ pub fn equalize_lut(hist: &Histogram) -> [u8; 256] {
     lut
 }
 
-/// Égalisation d'histogramme : `src` → `dst`.
+/// Histogram equalization: `src` → `dst`.
 pub fn equalize(
     src: &ImageView<'_, u8>,
     dst: &mut ImageViewMut<'_, u8>,
@@ -51,10 +51,10 @@ pub fn equalize(
     lut::apply_lut(src, dst, &lut)
 }
 
-/// Seuil d'Otsu à partir d'un histogramme.
+/// Otsu threshold from a histogram.
 ///
-/// Retourne `t` tel que les pixels `<= t` sont le fond et `> t` le premier plan
-/// (compatible avec [`crate::ops::thresh::threshold`]).
+/// Returns `t` such that pixels `<= t` are background and `> t` foreground
+/// (compatible with [`crate::ops::thresh::threshold`]).
 pub fn otsu_from_hist(hist: &Histogram) -> u8 {
     let total: u64 = hist.iter().map(|&c| c as u64).sum();
     if total == 0 {
@@ -89,7 +89,7 @@ pub fn otsu_from_hist(hist: &Histogram) -> u8 {
     best_t
 }
 
-/// Seuil d'Otsu calculé directement sur une image.
+/// Otsu threshold computed directly on an image.
 pub fn otsu_threshold(src: &ImageView<'_, u8>) -> u8 {
     otsu_from_hist(&histogram(src))
 }
